@@ -143,23 +143,66 @@ export default function UniPathApp() {
     return colors[type] || '#6c757d';
   };
 
+  const getDirection = (fromLoc, toLoc) => {
+    const dx = toLoc.x - fromLoc.x;
+    const dy = toLoc.y - fromLoc.y;
+    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+    
+    // Convert angle to compass direction
+    if (angle >= -22.5 && angle < 22.5) return "East";
+    if (angle >= 22.5 && angle < 67.5) return "Southeast";
+    if (angle >= 67.5 && angle < 112.5) return "South";
+    if (angle >= 112.5 && angle < 157.5) return "Southwest";
+    if (angle >= 157.5 || angle < -157.5) return "West";
+    if (angle >= -157.5 && angle < -112.5) return "Northwest";
+    if (angle >= -112.5 && angle < -67.5) return "North";
+    if (angle >= -67.5 && angle < -22.5) return "Northeast";
+    return "straight";
+  };
+
+  const getDistance = (fromLoc, toLoc) => {
+    const path = campusPaths.find(p => 
+      (p.from === fromLoc.id && p.to === toLoc.id) || 
+      (p.to === fromLoc.id && p.from === toLoc.id)
+    );
+    return path ? path.distance : 0;
+  };
+
   const speakDirections = (routeData = route) => {
     if (!routeData) return;
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-      const locationNames = routeData.path.map(locId => {
-        const loc = campusLocations.find(l => l.id === locId);
-        return loc.name;
-      });
+      
+      const locations = routeData.path.map(locId => 
+        campusLocations.find(l => l.id === locId)
+      );
+      
       const walkingTime = Math.ceil(routeData.distance / 60);
-      let directions = `Route found from ${locationNames[0]} to ${locationNames[locationNames.length - 1]}. `;
+      
+      let directions = `Navigation started. Route from ${locations[0].name} to ${locations[locations.length - 1].name}. `;
       directions += `Total distance is ${routeData.distance} meters. `;
       directions += `Estimated walking time is ${walkingTime} ${walkingTime === 1 ? 'minute' : 'minutes'}. `;
-      directions += `Your route is as follows: Start at ${locationNames[0]}. `;
-      for (let i = 1; i < locationNames.length - 1; i++) {
-        directions += `Then proceed to ${locationNames[i]}. `;
+      directions += `Let's begin. `;
+      
+      // Step-by-step turn-by-turn directions
+      for (let i = 0; i < locations.length - 1; i++) {
+        const currentLoc = locations[i];
+        const nextLoc = locations[i + 1];
+        const direction = getDirection(currentLoc, nextLoc);
+        const distance = getDistance(currentLoc, nextLoc);
+        
+        if (i === 0) {
+          directions += `Starting from ${currentLoc.name}. `;
+          directions += `Head ${direction} towards ${nextLoc.name}. `;
+          directions += `Walk for ${distance} meters. `;
+        } else {
+          directions += `Continue ${direction} towards ${nextLoc.name}. `;
+          directions += `Distance: ${distance} meters. `;
+        }
       }
-      directions += `Finally, arrive at ${locationNames[locationNames.length - 1]}. Have a safe journey!`;
+      
+      directions += `You have arrived at your destination: ${locations[locations.length - 1].name}. Have a safe journey!`;
+      
       const utterance = new SpeechSynthesisUtterance(directions);
       utterance.rate = 0.9;
       utterance.pitch = 1;
@@ -330,30 +373,48 @@ export default function UniPathApp() {
                   <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
                     {route.path.map((locId, idx) => {
                       const loc = campusLocations.find(l => l.id === locId);
+                      let directionText = '';
+                      
+                      if (idx < route.path.length - 1) {
+                        const nextLoc = campusLocations.find(l => l.id === route.path[idx + 1]);
+                        const direction = getDirection(loc, nextLoc);
+                        const distance = getDistance(loc, nextLoc);
+                        directionText = `→ ${direction} (${distance}m)`;
+                      }
+                      
                       return (
-                        <div key={locId} className="d-flex align-items-start gap-2 mb-2">
-                          <div className="d-flex flex-column align-items-center">
-                            <div
-                              style={{
-                                width: '20px',
-                                height: '20px',
-                                borderRadius: '50%',
-                                backgroundColor: idx === 0 ? '#198754' : idx === route.path.length - 1 ? '#dc3545' : '#0d6efd',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: 'white',
-                                fontSize: '10px',
-                                fontWeight: 'bold'
-                              }}
-                            >
-                              {idx + 1}
+                        <div key={locId} className="mb-3">
+                          <div className="d-flex align-items-start gap-2">
+                            <div className="d-flex flex-column align-items-center">
+                              <div
+                                style={{
+                                  width: '20px',
+                                  height: '20px',
+                                  borderRadius: '50%',
+                                  backgroundColor: idx === 0 ? '#198754' : idx === route.path.length - 1 ? '#dc3545' : '#0d6efd',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  color: 'white',
+                                  fontSize: '10px',
+                                  fontWeight: 'bold'
+                                }}
+                              >
+                                {idx + 1}
+                              </div>
+                              {idx < route.path.length - 1 && (
+                                <div style={{ width: '3px', height: '30px', backgroundColor: '#dee2e6', borderRadius: '2px' }} />
+                              )}
                             </div>
-                            {idx < route.path.length - 1 && (
-                              <div style={{ width: '3px', height: '30px', backgroundColor: '#dee2e6', borderRadius: '2px' }} />
-                            )}
+                            <div className="pt-1">
+                              <small><strong>{loc.name}</strong></small>
+                              {directionText && (
+                                <div className="text-muted" style={{ fontSize: '11px', marginTop: '2px' }}>
+                                  {directionText}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          <small className="pt-1"><strong>{loc.name}</strong></small>
                         </div>
                       );
                     })}
