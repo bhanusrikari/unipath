@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from "react";
 
-// VNR VJIET Campus Locations
+/* ---------- Campus data (modified per your requests) ---------- */
 const campusLocations = [
   { id: 0, name: "Main Entrance", x: 600, y: 80, type: "gate" },
-  { id: 1, name: "VIJM Block", x: 450, y: 100, type: "academic" },
+  { id: 1, name: "VJIM Block", x: 450, y: 100, type: "academic" }, // renamed (existing VIJM -> VJIM)
   { id: 2, name: "Sports Complex", x: 300, y: 180, type: "sports" },
   { id: 3, name: "Basketball Court", x: 380, y: 200, type: "sports" },
   { id: 4, name: "PEB Block", x: 550, y: 180, type: "academic" },
@@ -14,13 +14,11 @@ const campusLocations = [
   { id: 9, name: "GDLC", x: 280, y: 380, type: "facility" },
   { id: 10, name: "E Block", x: 400, y: 360, type: "academic" },
   { id: 11, name: "B Block", x: 250, y: 450, type: "academic" },
-  { id: 12, name: "A Block", x: 320, y: 480, type: "academic" },
-  { id: 13, name: "CR Block", x: 420, y: 460, type: "academic" },
-  { id: 14, name: "D Block", x: 380, y: 520, type: "academic" },
-  { id: 15, name: "P/G Block", x: 280, y: 520, type: "academic" },
-  { id: 16, name: "Gym", x: 310, y: 550, type: "sports" },
-  { id: 17, name: "Theatre", x: 360, y: 560, type: "facility" },
-  { id: 18, name: "Silicon Bhavan", x: 320, y: 620, type: "academic" }
+  { id: 12, name: "A Block", x: 320, y: 480, type: "academic" }, // A Block kept separate
+  { id: 13, name: "D Block", x: 380, y: 520, type: "academic" },
+  { id: 14, name: "P/G Block", x: 280, y: 520, type: "academic" },
+  // removed CR Block, Gym, Theatre as requested
+  { id: 15, name: "Silicon Bhavan", x: 320, y: 620, type: "academic" } // separate from A Block
 ];
 
 const campusPaths = [
@@ -33,544 +31,491 @@ const campusPaths = [
   { from: 9, to: 10, distance: 140 }, { from: 7, to: 10, distance: 150 },
   { from: 9, to: 11, distance: 100 }, { from: 11, to: 12, distance: 80 },
   { from: 12, to: 13, distance: 120 }, { from: 13, to: 14, distance: 100 },
-  { from: 11, to: 15, distance: 90 }, { from: 15, to: 16, distance: 80 },
-  { from: 16, to: 17, distance: 70 }, { from: 14, to: 17, distance: 60 },
-  { from: 10, to: 13, distance: 120 }, { from: 17, to: 18, distance: 100 },
-  { from: 15, to: 18, distance: 120 }, { from: 14, to: 18, distance: 150 },
-  { from: 12, to: 18, distance: 180 }, { from: 3, to: 10, distance: 160 },
-  { from: 5, to: 11, distance: 180 }, { from: 6, to: 8, distance: 70 },
-  { from: 8, to: 11, distance: 120 }, { from: 10, to: 14, distance: 160 },
-  { from: 13, to: 17, distance: 110 }, { from: 11, to: 16, distance: 120 },
-  { from: 2, to: 7, distance: 140 }, { from: 1, to: 3, distance: 120 }
+  { from: 11, to: 14, distance: 90 }, { from: 14, to: 15, distance: 120 },
+  { from: 10, to: 13, distance: 120 }, { from: 14, to: 15, distance: 110 },
+  // extra connectors to keep navigation flexible
+  { from: 3, to: 10, distance: 160 }, { from: 5, to: 11, distance: 180 },
+  { from: 6, to: 8, distance: 70 }, { from: 8, to: 11, distance: 120 },
+  { from: 10, to: 13, distance: 160 }, { from: 11, to: 15, distance: 200 }
 ];
 
+/* ---------- Pathfinding (Dijkstra / A* style with Euclidean heuristic) ---------- */
 function findPath(startId, endId) {
   if (startId === endId) return { path: [startId], distance: 0 };
-  
   const graph = {};
-  campusLocations.forEach(loc => { graph[loc.id] = []; });
-  campusPaths.forEach(path => {
-    graph[path.from].push({ id: path.to, distance: path.distance });
-    graph[path.to].push({ id: path.from, distance: path.distance });
+  campusLocations.forEach(loc => (graph[loc.id] = []));
+  campusPaths.forEach(p => {
+    graph[p.from].push({ id: p.to, distance: p.distance });
+    graph[p.to].push({ id: p.from, distance: p.distance });
   });
-  
-  const openSet = [{ id: startId, g: 0, f: 0, parent: null }];
-  const closedSet = new Set();
+
+  const open = [{ id: startId, g: 0, f: 0, parent: null }];
   const gScores = { [startId]: 0 };
-  
-  const heuristic = (id1, id2) => {
-    const loc1 = campusLocations.find(l => l.id === id1);
-    const loc2 = campusLocations.find(l => l.id === id2);
-    return Math.sqrt(Math.pow(loc2.x - loc1.x, 2) + Math.pow(loc2.y - loc1.y, 2));
+  const closed = new Set();
+
+  const heuristic = (a, b) => {
+    const la = campusLocations.find(x => x.id === a);
+    const lb = campusLocations.find(x => x.id === b);
+    return Math.hypot(lb.x - la.x, lb.y - la.y);
   };
-  
-  while (openSet.length > 0) {
-    openSet.sort((a, b) => a.f - b.f);
-    const current = openSet.shift();
-    
-    if (current.id === endId) {
+
+  while (open.length) {
+    open.sort((a, b) => a.f - b.f);
+    const cur = open.shift();
+    if (cur.id === endId) {
       const path = [];
-      let node = current;
-      let totalDistance = 0;
-      
+      let total = 0;
+      let node = cur;
       while (node) {
         path.unshift(node.id);
         if (node.parent) {
-          const edge = campusPaths.find(p => 
-            (p.from === node.parent.id && p.to === node.id) || 
-            (p.to === node.parent.id && p.from === node.id)
-          );
-          totalDistance += edge.distance;
+          const edge = campusPaths.find(ep => (ep.from === node.parent.id && ep.to === node.id) || (ep.to === node.parent.id && ep.from === node.id));
+          total += edge ? edge.distance : 0;
         }
         node = node.parent;
       }
-      return { path, distance: totalDistance };
+      return { path, distance: total };
     }
-    
-    closedSet.add(current.id);
-    const neighbors = graph[current.id] || [];
-    neighbors.forEach(neighbor => {
-      if (closedSet.has(neighbor.id)) return;
-      const tentativeG = current.g + neighbor.distance;
-      if (tentativeG < (gScores[neighbor.id] || Infinity)) {
-        gScores[neighbor.id] = tentativeG;
-        const f = tentativeG + heuristic(neighbor.id, endId);
-        const existingNode = openSet.find(n => n.id === neighbor.id);
-        if (existingNode) {
-          existingNode.g = tentativeG;
-          existingNode.f = f;
-          existingNode.parent = current;
-        } else {
-          openSet.push({ id: neighbor.id, g: tentativeG, f: f, parent: current });
-        }
+
+    closed.add(cur.id);
+    for (const nb of graph[cur.id] || []) {
+      if (closed.has(nb.id)) continue;
+      const tentative = cur.g + nb.distance;
+      if (tentative < (gScores[nb.id] ?? Infinity)) {
+        gScores[nb.id] = tentative;
+        const f = tentative + heuristic(nb.id, endId);
+        const existing = open.find(o => o.id === nb.id);
+        if (existing) { existing.g = tentative; existing.f = f; existing.parent = cur; }
+        else open.push({ id: nb.id, g: tentative, f, parent: cur });
       }
-    });
+    }
   }
   return null;
 }
 
-export default function UniPathApp() {
-  const [searchFrom, setSearchFrom] = useState('');
-  const [searchTo, setSearchTo] = useState('');
-  const [selectedFrom, setSelectedFrom] = useState(null);
-  const [selectedTo, setSelectedTo] = useState(null);
-  const [route, setRoute] = useState(null);
-  const [isSpeaking, setIsSpeaking] = useState(false);
+/* ---------- Utility helpers ---------- */
+const getLocationById = (id) => campusLocations.find(c => c.id === id);
+const vectorBearing = (from, to) => {
+  // return bearing in degrees (0..360) where 0 east, 90 south etc. We'll convert to compass later
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  // atan2(y,x) returns radians; convert to degrees
+  let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  if (deg < 0) deg += 360;
+  return deg; // 0..360, 0 = east, 90 = south
+};
+const normalizeDeg = (d) => {
+  d = d % 360;
+  if (d < 0) d += 360;
+  return d;
+};
+const angleDifference = (a, b) => {
+  // smallest signed difference a - b in range -180..180
+  let diff = normalizeDeg(a) - normalizeDeg(b);
+  if (diff > 180) diff -= 360;
+  if (diff < -180) diff += 360;
+  return diff;
+};
 
-  const filteredLocationsFrom = campusLocations.filter(loc =>
-    loc.name.toLowerCase().includes(searchFrom.toLowerCase())
-  );
+/* ---------- Main Component ---------- */
+export default function InteractiveNav() {
+  // UI states
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [route, setRoute] = useState(null); // {path: [ids], distance}
+  const [segmentIndex, setSegmentIndex] = useState(0); // which edge in path we're currently navigating
+  const [instructionText, setInstructionText] = useState("");
+  const [navigating, setNavigating] = useState(false);
 
-  const filteredLocationsTo = campusLocations.filter(loc =>
-    loc.name.toLowerCase().includes(searchTo.toLowerCase())
-  );
+  // sensor & simulation
+  const [mode, setMode] = useState("simulated"); // "simulated" or "sensors"
+  const [stepLength, setStepLength] = useState(0.7); // meters per step default
+  const stepsCountRef = useRef(0);
+  const targetStepsRef = useRef(0);
+  const [lastStepTime, setLastStepTime] = useState(0);
+  const [heading, setHeading] = useState(null);
+  const motionHandlerRef = useRef(null);
+  const orientHandlerRef = useRef(null);
+  const [sensorAvailable, setSensorAvailable] = useState({ motion: false, orientation: false });
 
-  const handleFindRoute = () => {
-    if (selectedFrom && selectedTo) {
-      const result = findPath(selectedFrom.id, selectedTo.id);
-      setRoute(result);
-      if (result) setTimeout(() => speakDirections(result), 500);
+  // step detection config
+  const accelBufferRef = useRef([]);
+  const accelLastPeakTime = useRef(0);
+  const minStepGap = 300; // ms between steps to avoid double counting
+  const peakThreshold = 1.1; // m/s^2 threshold for Z accel peaks (tune if noisy)
+
+  // speech helper
+  const speak = (text) => {
+    try {
+      if (!text) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.0;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) {
+      console.warn("Speech failed", e);
     }
   };
 
-  const getBadgeColor = (type) => {
-    const colors = { gate: 'success', academic: 'primary', facility: 'warning', sports: 'danger' };
-    return colors[type] || 'secondary';
+  // vibration helper
+  const vibrate = (ms = 200) => {
+    if (navigator.vibrate) navigator.vibrate(ms);
   };
 
-  const getLocationColor = (type) => {
-    const colors = { gate: '#198754', academic: '#0d6efd', facility: '#ffc107', sports: '#dc3545' };
-    return colors[type] || '#6c757d';
-  };
-
-  const getDirection = (fromLoc, toLoc) => {
-    const dx = toLoc.x - fromLoc.x;
-    const dy = toLoc.y - fromLoc.y;
-    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-    
-    // Convert angle to compass direction
-    if (angle >= -22.5 && angle < 22.5) return "East";
-    if (angle >= 22.5 && angle < 67.5) return "Southeast";
-    if (angle >= 67.5 && angle < 112.5) return "South";
-    if (angle >= 112.5 && angle < 157.5) return "Southwest";
-    if (angle >= 157.5 || angle < -157.5) return "West";
-    if (angle >= -157.5 && angle < -112.5) return "Northwest";
-    if (angle >= -112.5 && angle < -67.5) return "North";
-    if (angle >= -67.5 && angle < -22.5) return "Northeast";
-    return "straight";
-  };
-
-  const getDistance = (fromLoc, toLoc) => {
-    const path = campusPaths.find(p => 
-      (p.from === fromLoc.id && p.to === toLoc.id) || 
-      (p.to === fromLoc.id && p.from === toLoc.id)
-    );
-    return path ? path.distance : 0;
-  };
-
-  const speakDirections = (routeData = route) => {
-    if (!routeData) return;
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      
-      const locations = routeData.path.map(locId => 
-        campusLocations.find(l => l.id === locId)
-      );
-      
-      const walkingTime = Math.ceil(routeData.distance / 60);
-      
-      let directions = `Navigation started. Route from ${locations[0].name} to ${locations[locations.length - 1].name}. `;
-      directions += `Total distance is ${routeData.distance} meters. `;
-      directions += `Estimated walking time is ${walkingTime} ${walkingTime === 1 ? 'minute' : 'minutes'}. `;
-      directions += `Let's begin. `;
-      
-      // Step-by-step turn-by-turn directions
-      for (let i = 0; i < locations.length - 1; i++) {
-        const currentLoc = locations[i];
-        const nextLoc = locations[i + 1];
-        const direction = getDirection(currentLoc, nextLoc);
-        const distance = getDistance(currentLoc, nextLoc);
-        
-        if (i === 0) {
-          directions += `Starting from ${currentLoc.name}. `;
-          directions += `Head ${direction} towards ${nextLoc.name}. `;
-          directions += `Walk for ${distance} meters. `;
+  // start sensors (request permission on iOS if needed)
+  const startSensors = async () => {
+    // DeviceMotion
+    if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+      // iOS 13+ requires permission via user gesture
+      try {
+        const perm = await DeviceMotionEvent.requestPermission();
+        if (perm === "granted") {
+          setSensorAvailable(s => ({ ...s, motion: true }));
         } else {
-          directions += `Continue ${direction} towards ${nextLoc.name}. `;
-          directions += `Distance: ${distance} meters. `;
+          setSensorAvailable(s => ({ ...s, motion: false }));
         }
+      } catch (e) {
+        setSensorAvailable(s => ({ ...s, motion: false }));
       }
-      
-      directions += `You have arrived at your destination: ${locations[locations.length - 1].name}. Have a safe journey!`;
-      
-      const utterance = new SpeechSynthesisUtterance(directions);
-      utterance.rate = 0.9;
-      utterance.pitch = 1;
-      utterance.volume = 1;
-      utterance.lang = 'en-US';
-      utterance.onstart = () => setIsSpeaking(true);
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utterance);
+    } else if (typeof window !== "undefined" && "DeviceMotionEvent" in window) {
+      setSensorAvailable(s => ({ ...s, motion: true }));
+    } else setSensorAvailable(s => ({ ...s, motion: false }));
+
+    // DeviceOrientation
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      try {
+        const perm = await DeviceOrientationEvent.requestPermission();
+        if (perm === "granted") {
+          setSensorAvailable(s => ({ ...s, orientation: true }));
+        } else setSensorAvailable(s => ({ ...s, orientation: false }));
+      } catch (e) {
+        setSensorAvailable(s => ({ ...s, orientation: false }));
+      }
+    } else if (typeof window !== "undefined" && "DeviceOrientationEvent" in window) {
+      setSensorAvailable(s => ({ ...s, orientation: true }));
+    } else setSensorAvailable(s => ({ ...s, orientation: false }));
+
+    // attach handlers if allowed
+    if (sensorAvailable.motion || "DeviceMotionEvent" in window) {
+      const onMotion = (ev) => {
+        // use accelerationIncludingGravity or acceleration if available
+        const acc = ev.acceleration || ev.accelerationIncludingGravity;
+        if (!acc) return;
+        const ax = acc.x || 0;
+        const ay = acc.y || 0;
+        const az = acc.z || 0;
+        const mag = Math.sqrt(ax * ax + ay * ay + az * az);
+
+        // push into small buffer for smoothing
+        accelBufferRef.current.push({ t: Date.now(), v: mag });
+        if (accelBufferRef.current.length > 10) accelBufferRef.current.shift();
+
+        // simple peak detection on magnitude
+        const last = accelBufferRef.current[accelBufferRef.current.length - 1];
+        const prev = accelBufferRef.current[accelBufferRef.current.length - 2];
+        if (!prev) return;
+
+        // detect upward peak crossing threshold
+        if (prev.v < peakThreshold && last.v >= peakThreshold) {
+          const now = Date.now();
+          if (now - accelLastPeakTime.current > minStepGap) {
+            accelLastPeakTime.current = now;
+            // count step only if navigating real mode
+            if (navigating && mode === "sensors") {
+              stepsCountRef.current += 1;
+              // if we've reached required steps for the segment:
+              if (stepsCountRef.current >= targetStepsRef.current) {
+                // mark segment as reached
+                onSegmentReached();
+              }
+            }
+          }
+        }
+      };
+      window.addEventListener("devicemotion", onMotion);
+      motionHandlerRef.current = onMotion;
+    }
+
+    if (sensorAvailable.orientation || "DeviceOrientationEvent" in window) {
+      const onOrient = (ev) => {
+        // alpha: rotation around z axis (0..360) but orientation varies by device.
+        // We'll use alpha as heading (may require device to be held flat).
+        const alpha = ev.alpha;
+        if (alpha != null) {
+          // convert alpha to "heading" in degrees where 0..360
+          // Some devices give alpha relative to magnetic north; this is approximate.
+          setHeading(normalizeDeg(alpha));
+        }
+      };
+      window.addEventListener("deviceorientation", onOrient);
+      orientHandlerRef.current = onOrient;
     }
   };
 
-  const stopSpeaking = () => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
+  // stop sensors
+  const stopSensors = () => {
+    if (motionHandlerRef.current) {
+      window.removeEventListener("devicemotion", motionHandlerRef.current);
+      motionHandlerRef.current = null;
+    }
+    if (orientHandlerRef.current) {
+      window.removeEventListener("deviceorientation", orientHandlerRef.current);
+      orientHandlerRef.current = null;
+    }
+    setHeading(null);
+  };
+
+  // cleanup sensors on unmount
+  useEffect(() => {
+    return () => {
+      stopSensors();
+    };
+  }, []);
+
+  // find route when user clicks start
+  const handleStartNavigation = () => {
+    if (!start || !end) {
+      alert("Pick start and destination.");
+      return;
+    }
+    const pathResult = findPath(Number(start), Number(end));
+    if (!pathResult) {
+      speak("No route found between those points.");
+      return;
+    }
+    setRoute(pathResult);
+    setSegmentIndex(0);
+    stepsCountRef.current = 0;
+    targetStepsRef.current = 0;
+    setNavigating(true);
+
+    // if user requests sensors mode, start sensors
+    if (mode === "sensors") startSensors();
+
+    // begin first segment after small delay
+    setTimeout(() => beginSegment(0, pathResult), 400);
+  };
+
+  // compute meters -> steps estimate using stepLength
+  const metersToSteps = (meters) => Math.max(1, Math.ceil(meters / stepLength));
+
+  // called to start navigating a segment (index i = which edge: path[i] -> path[i+1])
+  const beginSegment = (i, pathResult = route) => {
+    if (!pathResult) return;
+    if (i >= pathResult.path.length - 1) {
+      // arrived (no more segments)
+      speak("You have arrived at your destination.");
+      setInstructionText("🎉 You have arrived.");
+      vibrate(300);
+      setNavigating(false);
+      stopSensors();
+      return;
+    }
+
+    const fromId = pathResult.path[i];
+    const toId = pathResult.path[i + 1];
+    const from = getLocationById(fromId);
+    const to = getLocationById(toId);
+    const segEdge = campusPaths.find(p => (p.from === fromId && p.to === toId) || (p.to === fromId && p.from === toId));
+    const segMeters = segEdge ? segEdge.distance : Math.round(Math.hypot(to.x - from.x, to.y - from.y));
+    const stepsNeeded = metersToSteps(segMeters);
+
+    // compute bearing of segment in degrees (0..360)
+    const segBearing = vectorBearing(from, to); // 0 = east, 90 = south
+    // convert segment bearing to a "forward heading" in the same system as device alpha:
+    // Device alpha interpretation differs across devices; we will compare relative angles only.
+    const humanDirection = (headingDeg) => {
+      // compute angle difference between where user is facing (headingDeg) and required segment bearing
+      const diff = angleDifference(segBearing, headingDeg || 0); // signed
+      // decide instruction words
+      const absDiff = Math.abs(diff);
+      if (absDiff <= 30) return "Go straight";
+      if (diff > 30 && diff <= 150) return "Turn right";
+      if (diff < -30 && diff >= -150) return "Turn left";
+      if (absDiff > 150) return "Make a U-turn";
+      return "Continue";
+    };
+
+    // reset step counters for this segment
+    stepsCountRef.current = 0;
+    targetStepsRef.current = stepsNeeded;
+
+    // produce an instruction using heading if we have it
+    const dirText = heading ? humanDirection(heading) : "Walk";
+    const spoken = `${dirText} for about ${segMeters} meters towards ${to.name}.`;
+    setInstructionText(spoken);
+    speak(spoken);
+    vibrate(120);
+
+    // In simulated mode we don't rely on sensors; simulated button will advance by one segment
+    if (mode === "simulated") {
+      // set targetSteps so simulate button knows how many "virtual" steps to show
+      targetStepsRef.current = stepsNeeded;
+    } else {
+      // in sensor mode, sensors will increment stepsCountRef; if device orientation exists we may prompt user to face direction
+      if (!heading) {
+        // ask user to align phone if heading unknown
+        speak("Please hold your phone flat and face the direction you want to walk.");
+      } else {
+        const alignText = humanDirection(heading) === "Go straight" ? "You are facing the direction — start walking." : `Please turn ${humanDirection(heading).replace("Turn ", "")} to face the route and then start walking.`;
+        speak(alignText);
+      }
+    }
+
+    // save current segment index
+    setSegmentIndex(i);
+  };
+
+  // called when sensors (or simulation) detect the segment is reached
+  const onSegmentReached = () => {
+    // brief confirmation, advance to next segment
+    vibrate(200);
+    speak("Segment complete.");
+    setInstructionText("Segment complete. Preparing next instruction...");
+    // advance after small delay
+    setTimeout(() => {
+      const nextIndex = segmentIndex + 1;
+      setSegmentIndex(nextIndex);
+      beginSegment(nextIndex, route);
+    }, 700);
+  };
+
+  // simulate a step or finishing a segment in simulated mode
+  const simulateStep = () => {
+    if (!route || !navigating) {
+      speak("Start navigation first to simulate steps.");
+      return;
+    }
+    if (mode !== "simulated") {
+      speak("Switch to Simulated mode to use the simulate button.");
+      return;
+    }
+    // increment a virtual step count; when it reaches targetSteps move to next segment
+    stepsCountRef.current += 1;
+    const remaining = Math.max(0, targetStepsRef.current - stepsCountRef.current);
+    setInstructionText(`Simulated steps: ${stepsCountRef.current}/${targetStepsRef.current} — ${remaining} steps remaining`);
+    if (stepsCountRef.current >= targetStepsRef.current) {
+      onSegmentReached();
     }
   };
 
+  // stop navigation
+  const cancelNavigation = () => {
+    setNavigating(false);
+    setRoute(null);
+    setInstructionText("");
+    stepsCountRef.current = 0;
+    targetStepsRef.current = 0;
+    setSegmentIndex(0);
+    stopSensors();
+    speak("Navigation cancelled.");
+  };
+
+  // UI helpers for lists
+  const locationOptions = campusLocations.map(l => ({ id: l.id, name: l.name }));
+
+  // render
   return (
-    <div style={{ 
-      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 
-      minHeight: '100vh',
-      paddingTop: '20px',
-      paddingBottom: '20px'
-    }}>
-      <div className="container">
-        {/* Header */}
-        <div className="card shadow-lg mb-4" style={{ 
-          borderRadius: '15px',
-          border: 'none',
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-        }}>
-          <div className="card-body text-center py-4">
-            <h1 className="display-4 fw-bold text-white mb-0" style={{ letterSpacing: '2px' }}>
-              🧭 UNIPATH
-            </h1>
-            <p className="text-white-50 mb-0 mt-2">VNR VJIET Campus Navigation</p>
-          </div>
+    <div style={{ padding: 18, fontFamily: "Inter, system-ui, sans-serif" }}>
+      <h2 style={{ marginBottom: 6 }}>UNIPATH — Interactive Navigation (Anchor Steps)</h2>
+      <p style={{ marginTop: 0, color: "#444" }}>Choose start & destination, then pick mode (Simulated or Sensors). The voice will guide you step-by-step and wait for you to reach each segment.</p>
+
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
+        <div>
+          <label className="form-label small">Start</label>
+          <select className="form-select" value={start} onChange={(e) => setStart(e.target.value)}>
+            <option value="">Select start</option>
+            {locationOptions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
         </div>
 
-        <div className="row g-4">
-          {/* Search Panel */}
-          <div className="col-lg-4">
-            {/* From Location */}
-            <div className="card shadow-lg mb-3" style={{ borderRadius: '15px', border: 'none' }}>
-              <div className="card-body">
-                <label className="form-label fw-bold text-primary mb-3">📍 Starting Point</label>
-                <div className="input-group mb-2">
-                  <span className="input-group-text bg-primary text-white border-0">🔍</span>
-                  <input
-                    type="text"
-                    className="form-control border-0 shadow-sm"
-                    value={searchFrom}
-                    onChange={(e) => setSearchFrom(e.target.value)}
-                    placeholder="Search starting location..."
-                    style={{ fontSize: '14px' }}
-                  />
-                </div>
-                {searchFrom && (
-                  <div className="list-group mt-2" style={{ maxHeight: '200px', overflowY: 'auto', borderRadius: '10px' }}>
-                    {filteredLocationsFrom.map(loc => (
-                      <button
-                        key={loc.id}
-                        onClick={() => { setSelectedFrom(loc); setSearchFrom(loc.name); }}
-                        className="list-group-item list-group-item-action border-0 mb-1"
-                        style={{ fontSize: '13px', borderRadius: '8px' }}
-                      >
-                        📌 {loc.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {selectedFrom && (
-                  <div className="alert alert-success mt-2 mb-0" style={{ borderRadius: '10px' }}>
-                    <div className="d-flex justify-content-between align-items-center">
-                      <small className="fw-bold mb-0">✅ {selectedFrom.name}</small>
-                      <span className={`badge bg-${getBadgeColor(selectedFrom.type)}`}>{selectedFrom.type}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
+        <div>
+          <label className="form-label small">Destination</label>
+          <select className="form-select" value={end} onChange={(e) => setEnd(e.target.value)}>
+            <option value="">Select destination</option>
+            {locationOptions.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </div>
+
+        <div>
+          <label className="form-label small">Mode</label>
+          <select className="form-select" value={mode} onChange={(e) => {
+            const m = e.target.value;
+            if (m === "sensors") {
+              // attempt to enable sensors
+              startSensors();
+            } else stopSensors();
+            setMode(m);
+          }}>
+            <option value="simulated">Simulated (demo)</option>
+            <option value="sensors">Sensors (real walking)</option>
+          </select>
+        </div>
+
+        <div style={{ minWidth: 200 }}>
+          <label className="form-label small">Step length (meters) — calibrate for you</label>
+          <input type="number" step="0.05" min="0.4" max="1.2" value={stepLength} onChange={(e) => setStepLength(Number(e.target.value) || 0.7)} className="form-control" />
+          <div className="small text-muted">Default 0.7m. Increase if you have long strides.</div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <button className="btn btn-primary" onClick={handleStartNavigation} disabled={!start || !end || navigating}>Start Navigation</button>
+        <button className="btn btn-outline-secondary" onClick={cancelNavigation} disabled={!navigating}>Cancel</button>
+        {mode === "simulated" && <button className="btn btn-success" onClick={simulateStep} disabled={!navigating}>Simulate Step</button>}
+      </div>
+
+      <div style={{ borderRadius: 8, padding: 12, background: "#fff", boxShadow: "0 4px 14px rgba(0,0,0,0.06)" }}>
+        <div style={{ marginBottom: 8, fontWeight: 700 }}>Instruction</div>
+        <div style={{ minHeight: 44 }}>{instructionText || "No active instruction"}</div>
+
+        <div style={{ marginTop: 12 }}>
+          <div className="small text-muted">Current segment index: {segmentIndex} {route ? ` / ${route.path.length - 1}` : ""}</div>
+          {route && (
+            <div style={{ marginTop: 8 }}>
+              <div className="small fw-bold">Route:</div>
+              <div className="small">{route.path.map(id => getLocationById(id).name).join(" → ")}</div>
+              <div className="small text-muted">Total distance: {route.distance} meters</div>
             </div>
+          )}
+        </div>
 
-            {/* To Location */}
-            <div className="card shadow-lg mb-3" style={{ borderRadius: '15px', border: 'none' }}>
-              <div className="card-body">
-                <label className="form-label fw-bold text-danger mb-3">🎯 Destination</label>
-                <div className="input-group mb-2">
-                  <span className="input-group-text bg-danger text-white border-0">🔍</span>
-                  <input
-                    type="text"
-                    className="form-control border-0 shadow-sm"
-                    value={searchTo}
-                    onChange={(e) => setSearchTo(e.target.value)}
-                    placeholder="Search destination..."
-                    style={{ fontSize: '14px' }}
-                  />
-                </div>
-                {searchTo && (
-                  <div className="list-group mt-2" style={{ maxHeight: '200px', overflowY: 'auto', borderRadius: '10px' }}>
-                    {filteredLocationsTo.map(loc => (
-                      <button
-                        key={loc.id}
-                        onClick={() => { setSelectedTo(loc); setSearchTo(loc.name); }}
-                        className="list-group-item list-group-item-action border-0 mb-1"
-                        style={{ fontSize: '13px', borderRadius: '8px' }}
-                      >
-                        📌 {loc.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {selectedTo && (
-                  <div className="alert alert-danger mt-2 mb-0" style={{ borderRadius: '10px' }}>
-                    <div className="d-flex justify-content-between align-items-center">
-                      <small className="fw-bold mb-0">🎯 {selectedTo.name}</small>
-                      <span className={`badge bg-${getBadgeColor(selectedTo.type)}`}>{selectedTo.type}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
+        <div style={{ marginTop: 8 }}>
+          <div className="small fw-bold">Sensors status:</div>
+          <div className="small text-muted">Motion: {sensorAvailable.motion ? "available" : "not available"} • Orientation: {sensorAvailable.orientation ? "available" : "not available"}</div>
+          <div className="small text-muted">Mode: {mode}</div>
+        </div>
+      </div>
 
-            {/* Find Route Button */}
-            <button
-              onClick={handleFindRoute}
-              disabled={!selectedFrom || !selectedTo}
-              className="btn btn-lg w-100 mb-3 shadow-lg text-white fw-bold"
-              style={{ 
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '15px'
-              }}
-            >
-              🧭 Find Best Route
-            </button>
-
-            {/* Route Info */}
-            {route && (
-              <div className="card shadow-lg" style={{ borderRadius: '15px', border: 'none' }}>
-                <div className="card-body">
-                  <div className="d-flex justify-content-between align-items-center mb-3">
-                    <h6 className="mb-0 fw-bold text-primary">🗺️ Route Details</h6>
-                    {isSpeaking ? (
-                      <button onClick={stopSpeaking} className="btn btn-danger btn-sm" style={{ borderRadius: '8px' }}>
-                        ⏹️ Stop
-                      </button>
-                    ) : (
-                      <button onClick={() => speakDirections()} className="btn btn-success btn-sm" style={{ borderRadius: '8px' }}>
-                        🔊 Speak
-                      </button>
-                    )}
-                  </div>
-                  <div className="mb-3">
-                    <div className="d-flex align-items-center gap-2 mb-2 p-2 bg-light rounded">
-                      <span>⏱️</span>
-                      <span className="small">~{Math.ceil(route.distance / 60)} min walk</span>
-                    </div>
-                    <div className="d-flex align-items-center gap-2 p-2 bg-light rounded">
-                      <span>📏</span>
-                      <span className="small">{route.distance}m distance</span>
-                    </div>
-                  </div>
-                  <hr />
-                  <p className="small fw-bold text-muted mb-2">🛤️ YOUR ROUTE:</p>
-                  <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
-                    {route.path.map((locId, idx) => {
-                      const loc = campusLocations.find(l => l.id === locId);
-                      let directionText = '';
-                      
-                      if (idx < route.path.length - 1) {
-                        const nextLoc = campusLocations.find(l => l.id === route.path[idx + 1]);
-                        const direction = getDirection(loc, nextLoc);
-                        const distance = getDistance(loc, nextLoc);
-                        directionText = `→ ${direction} (${distance}m)`;
-                      }
-                      
-                      return (
-                        <div key={locId} className="mb-3">
-                          <div className="d-flex align-items-start gap-2">
-                            <div className="d-flex flex-column align-items-center">
-                              <div
-                                style={{
-                                  width: '20px',
-                                  height: '20px',
-                                  borderRadius: '50%',
-                                  backgroundColor: idx === 0 ? '#198754' : idx === route.path.length - 1 ? '#dc3545' : '#0d6efd',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  color: 'white',
-                                  fontSize: '10px',
-                                  fontWeight: 'bold'
-                                }}
-                              >
-                                {idx + 1}
-                              </div>
-                              {idx < route.path.length - 1 && (
-                                <div style={{ width: '3px', height: '30px', backgroundColor: '#dee2e6', borderRadius: '2px' }} />
-                              )}
-                            </div>
-                            <div className="pt-1">
-                              <small><strong>{loc.name}</strong></small>
-                              {directionText && (
-                                <div className="text-muted" style={{ fontSize: '11px', marginTop: '2px' }}>
-                                  {directionText}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Map Panel */}
-          <div className="col-lg-8">
-            <div className="card shadow-lg" style={{ borderRadius: '15px', border: 'none' }}>
-              <div className="card-body">
-                <h5 className="card-title fw-bold mb-3 text-primary">🗺️ Campus Map</h5>
-                <div style={{
-                  background: 'linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%)',
-                  borderRadius: '12px',
-                  overflow: 'hidden',
-                  height: '700px',
-                  position: 'relative',
-                  boxShadow: 'inset 0 2px 15px rgba(0,0,0,0.1)'
-                }}>
-                  <svg width="100%" height="100%" viewBox="0 0 700 700">
-                    <defs>
-                      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-                        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="1"/>
-                      </pattern>
-                      <filter id="shadow">
-                        <feDropShadow dx="0" dy="3" stdDeviation="3" floodOpacity="0.4"/>
-                      </filter>
-                    </defs>
-                    
-                    <rect width="700" height="700" fill="url(#grid)"/>
-                    
-                    {campusPaths.map((path, idx) => {
-                      const fromLoc = campusLocations.find(l => l.id === path.from);
-                      const toLoc = campusLocations.find(l => l.id === path.to);
-                      const isInRoute = route && route.path.includes(path.from) && route.path.includes(path.to) &&
-                        Math.abs(route.path.indexOf(path.from) - route.path.indexOf(path.to)) === 1;
-                      
-                      return (
-                        <line
-                          key={idx}
-                          x1={fromLoc.x}
-                          y1={fromLoc.y}
-                          x2={toLoc.x}
-                          y2={toLoc.y}
-                          stroke={isInRoute ? '#667eea' : 'rgba(255,255,255,0.5)'}
-                          strokeWidth={isInRoute ? '6' : '3'}
-                          strokeDasharray={isInRoute ? '' : '8,4'}
-                          opacity="1"
-                        />
-                      );
-                    })}
-
-                    {campusLocations.map(loc => {
-                      const isInRoute = route && route.path.includes(loc.id);
-                      const isStart = selectedFrom && loc.id === selectedFrom.id;
-                      const isEnd = selectedTo && loc.id === selectedTo.id;
-                      const size = loc.type === 'gate' ? 18 : (loc.type === 'academic' ? 16 : 14);
-                      
-                      return (
-                        <g key={loc.id} filter="url(#shadow)">
-                          {loc.type === 'gate' ? (
-                            <rect
-                              x={loc.x - size/2}
-                              y={loc.y - size/2}
-                              width={size}
-                              height={size}
-                              fill={isStart ? '#198754' : isEnd ? '#dc3545' : getLocationColor(loc.type)}
-                              stroke="white"
-                              strokeWidth="3"
-                              rx="3"
-                            />
-                          ) : loc.type === 'academic' ? (
-                            <rect
-                              x={loc.x - size/2}
-                              y={loc.y - size/2}
-                              width={size}
-                              height={size}
-                              fill={isStart ? '#198754' : isEnd ? '#dc3545' : isInRoute ? '#667eea' : getLocationColor(loc.type)}
-                              stroke="white"
-                              strokeWidth="3"
-                              rx="3"
-                            />
-                          ) : loc.type === 'sports' ? (
-                            <circle
-                              cx={loc.x}
-                              cy={loc.y}
-                              r={size/2}
-                              fill={isStart ? '#198754' : isEnd ? '#dc3545' : isInRoute ? '#667eea' : getLocationColor(loc.type)}
-                              stroke="white"
-                              strokeWidth="3"
-                            />
-                          ) : (
-                            <polygon
-                              points={`${loc.x},${loc.y - size/2} ${loc.x + size/2},${loc.y + size/2} ${loc.x - size/2},${loc.y + size/2}`}
-                              fill={isStart ? '#198754' : isEnd ? '#dc3545' : isInRoute ? '#667eea' : getLocationColor(loc.type)}
-                              stroke="white"
-                              strokeWidth="3"
-                            />
-                          )}
-                          
-                          <rect
-                            x={loc.x - loc.name.length * 3}
-                            y={loc.y - 28}
-                            width={loc.name.length * 6}
-                            height={16}
-                            fill="white"
-                            opacity="0.95"
-                            rx="4"
-                          />
-                          <text
-                            x={loc.x}
-                            y={loc.y - 17}
-                            textAnchor="middle"
-                            fontSize="11"
-                            fontWeight="800"
-                            fill="#1f2937"
-                          >
-                            {loc.name}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
-
-                  <div className="card position-absolute bottom-0 start-0 m-3 p-3 shadow" style={{ fontSize: '12px', borderRadius: '12px' }}>
-                    <div className="fw-bold mb-2">🎨 Legend</div>
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                      <div style={{ width: '18px', height: '18px', backgroundColor: '#198754', borderRadius: '3px' }}></div>
-                      <span>Start Point</span>
-                    </div>
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                      <div style={{ width: '18px', height: '18px', backgroundColor: '#dc3545', borderRadius: '3px' }}></div>
-                      <span>Destination</span>
-                    </div>
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                      <div style={{ width: '18px', height: '18px', backgroundColor: '#0d6efd', borderRadius: '3px' }}></div>
-                      <span>Academic Block</span>
-                    </div>
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                      <div style={{ width: '18px', height: '18px', backgroundColor: '#dc3545', borderRadius: '50%' }}></div>
-                      <span>Sports Facility</span>
-                    </div>
-                    <div className="d-flex align-items-center gap-2">
-                      <svg width="18" height="18" viewBox="0 0 18 18">
-                        <polygon points="9,2 16,16 2,16" fill="#ffc107" />
-                      </svg>
-                      <span>Other Facility</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+      {/* Optional small campus map preview (static, your existing svg can be plugged in) */}
+      <div style={{ marginTop: 18 }}>
+        <div style={{ fontWeight: 700, marginBottom: 8 }}>Campus Preview (static)</div>
+        <div style={{ borderRadius: 8, overflow: "hidden", border: "1px solid #eee", height: 420 }}>
+          <svg width="100%" height="100%" viewBox="0 0 700 700">
+            <rect width="700" height="700" fill="#f4f7fb" />
+            {/* paths */}
+            {campusPaths.map((p, i) => {
+              const a = campusLocations.find(l => l.id === p.from);
+              const b = campusLocations.find(l => l.id === p.to);
+              return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#cbd5e1" strokeWidth="3" strokeDasharray="6,4" />;
+            })}
+            {/* nodes */}
+            {campusLocations.map(loc => (
+              <g key={loc.id}>
+                <circle cx={loc.x} cy={loc.y} r={10} fill="#2563eb" stroke="#fff" strokeWidth="2" />
+                <text x={loc.x} y={loc.y - 16} fontSize="11" textAnchor="middle" fill="#0f172a">{loc.name}</text>
+              </g>
+            ))}
+            {/* highlight start / end if selected */}
+            {start !== "" && (() => {
+              const s = campusLocations.find(l => l.id === Number(start));
+              return <circle cx={s.x} cy={s.y} r={14} fill="rgba(16,185,129,0.18)" stroke="#10b981" strokeWidth="2" />;
+            })()}
+            {end !== "" && (() => {
+              const e = campusLocations.find(l => l.id === Number(end));
+              return <circle cx={e.x} cy={e.y} r={14} fill="rgba(239,68,68,0.12)" stroke="#ef4444" strokeWidth="2" />;
+            })()}
+          </svg>
         </div>
       </div>
     </div>
