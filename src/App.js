@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from 'react';
 
-/* ---------- Campus data (modified per your requests) ---------- */
+// VNR VJIET Campus Locations
 const campusLocations = [
   { id: 0, name: "Main Entrance", x: 600, y: 80, type: "gate" },
-  { id: 1, name: "VJIM Block", x: 450, y: 100, type: "academic" }, // renamed (existing VIJM -> VJIM)
+  { id: 1, name: "VIJM Block", x: 450, y: 100, type: "academic" },
   { id: 2, name: "Sports Complex", x: 300, y: 180, type: "sports" },
   { id: 3, name: "Basketball Court", x: 380, y: 200, type: "sports" },
   { id: 4, name: "PEB Block", x: 550, y: 180, type: "academic" },
@@ -14,9 +14,13 @@ const campusLocations = [
   { id: 9, name: "GDLC", x: 280, y: 380, type: "facility" },
   { id: 10, name: "E Block", x: 400, y: 360, type: "academic" },
   { id: 11, name: "B Block", x: 250, y: 450, type: "academic" },
-  { id: 12, name: "A Block (Silicon Bhavan)", x: 320, y: 480, type: "academic" }, // Option 1 label
-  { id: 13, name: "D Block", x: 380, y: 520, type: "academic" },
-  { id: 14, name: "P/G Block", x: 280, y: 520, type: "academic" }
+  { id: 12, name: "A Block", x: 320, y: 480, type: "academic" },
+  { id: 13, name: "CR Block", x: 420, y: 460, type: "academic" },
+  { id: 14, name: "D Block", x: 380, y: 520, type: "academic" },
+  { id: 15, name: "P/G Block", x: 280, y: 520, type: "academic" },
+  { id: 16, name: "Gym", x: 310, y: 550, type: "sports" },
+  { id: 17, name: "Theatre", x: 360, y: 560, type: "facility" },
+  { id: 18, name: "Silicon Bhavan", x: 320, y: 620, type: "academic" }
 ];
 
 const campusPaths = [
@@ -29,86 +33,83 @@ const campusPaths = [
   { from: 9, to: 10, distance: 140 }, { from: 7, to: 10, distance: 150 },
   { from: 9, to: 11, distance: 100 }, { from: 11, to: 12, distance: 80 },
   { from: 12, to: 13, distance: 120 }, { from: 13, to: 14, distance: 100 },
-  { from: 11, to: 14, distance: 90 }, { from: 14, to: 12, distance: 200 },
-  { from: 10, to: 13, distance: 120 }, { from: 3, to: 10, distance: 160 },
+  { from: 11, to: 15, distance: 90 }, { from: 15, to: 16, distance: 80 },
+  { from: 16, to: 17, distance: 70 }, { from: 14, to: 17, distance: 60 },
+  { from: 10, to: 13, distance: 120 }, { from: 17, to: 18, distance: 100 },
+  { from: 15, to: 18, distance: 120 }, { from: 14, to: 18, distance: 150 },
+  { from: 12, to: 18, distance: 180 }, { from: 3, to: 10, distance: 160 },
   { from: 5, to: 11, distance: 180 }, { from: 6, to: 8, distance: 70 },
-  { from: 8, to: 11, distance: 120 }, { from: 10, to: 13, distance: 160 }
+  { from: 8, to: 11, distance: 120 }, { from: 10, to: 14, distance: 160 },
+  { from: 13, to: 17, distance: 110 }, { from: 11, to: 16, distance: 120 },
+  { from: 2, to: 7, distance: 140 }, { from: 1, to: 3, distance: 120 }
 ];
 
-/* ---------- Pathfinding (Dijkstra / A* style with Euclidean heuristic) ---------- */
 function findPath(startId, endId) {
   if (startId === endId) return { path: [startId], distance: 0 };
+  
   const graph = {};
-  campusLocations.forEach(loc => (graph[loc.id] = []));
-  campusPaths.forEach(p => {
-    graph[p.from].push({ id: p.to, distance: p.distance });
-    graph[p.to].push({ id: p.from, distance: p.distance });
+  campusLocations.forEach(loc => { graph[loc.id] = []; });
+  campusPaths.forEach(path => {
+    graph[path.from].push({ id: path.to, distance: path.distance });
+    graph[path.to].push({ id: path.from, distance: path.distance });
   });
-
-  const open = [{ id: startId, g: 0, f: 0, parent: null }];
+  
+  const openSet = [{ id: startId, g: 0, f: 0, parent: null }];
+  const closedSet = new Set();
   const gScores = { [startId]: 0 };
-  const closed = new Set();
-
-  const heuristic = (a, b) => {
-    const la = campusLocations.find(x => x.id === a);
-    const lb = campusLocations.find(x => x.id === b);
-    return Math.hypot(lb.x - la.x, lb.y - la.y);
+  
+  const heuristic = (id1, id2) => {
+    const loc1 = campusLocations.find(l => l.id === id1);
+    const loc2 = campusLocations.find(l => l.id === id2);
+    return Math.sqrt(Math.pow(loc2.x - loc1.x, 2) + Math.pow(loc2.y - loc1.y, 2));
   };
-
-  while (open.length) {
-    open.sort((a, b) => a.f - b.f);
-    const cur = open.shift();
-    if (cur.id === endId) {
+  
+  while (openSet.length > 0) {
+    openSet.sort((a, b) => a.f - b.f);
+    const current = openSet.shift();
+    
+    if (current.id === endId) {
       const path = [];
-      let total = 0;
-      let node = cur;
+      let node = current;
+      let totalDistance = 0;
+      
       while (node) {
         path.unshift(node.id);
         if (node.parent) {
-          const edge = campusPaths.find(ep => (ep.from === node.parent.id && ep.to === node.id) || (ep.to === node.parent.id && ep.from === node.id));
-          total += edge ? edge.distance : 0;
+          const edge = campusPaths.find(p => 
+            (p.from === node.parent.id && p.to === node.id) || 
+            (p.to === node.parent.id && p.from === node.id)
+          );
+          totalDistance += edge.distance;
         }
         node = node.parent;
       }
-      return { path, distance: total };
+      return { path, distance: totalDistance };
     }
-
-    closed.add(cur.id);
-    for (const nb of graph[cur.id] || []) {
-      if (closed.has(nb.id)) continue;
-      const tentative = cur.g + nb.distance;
-      if (tentative < (gScores[nb.id] ?? Infinity)) {
-        gScores[nb.id] = tentative;
-        const f = tentative + heuristic(nb.id, endId);
-        const existing = open.find(o => o.id === nb.id);
-        if (existing) { existing.g = tentative; existing.f = f; existing.parent = cur; }
-        else open.push({ id: nb.id, g: tentative, f, parent: cur });
+    
+    closedSet.add(current.id);
+    const neighbors = graph[current.id] || [];
+    neighbors.forEach(neighbor => {
+      if (closedSet.has(neighbor.id)) return;
+      const tentativeG = current.g + neighbor.distance;
+      if (tentativeG < (gScores[neighbor.id] || Infinity)) {
+        gScores[neighbor.id] = tentativeG;
+        const f = tentativeG + heuristic(neighbor.id, endId);
+        const existingNode = openSet.find(n => n.id === neighbor.id);
+        if (existingNode) {
+          existingNode.g = tentativeG;
+          existingNode.f = f;
+          existingNode.parent = current;
+        } else {
+          openSet.push({ id: neighbor.id, g: tentativeG, f: f, parent: current });
+        }
       }
-    }
+    });
   }
   return null;
 }
 
-/* ---------- Utility helpers ---------- */
-const getLocationById = (id) => campusLocations.find(l => l.id === id);
-const vectorBearing = (from, to) => {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-  if (deg < 0) deg += 360;
-  return deg;
-};
-const normalizeDeg = (d) => ((d % 360) + 360) % 360;
-const angleDifference = (a, b) => {
-  let diff = normalizeDeg(a) - normalizeDeg(b);
-  if (diff > 180) diff -= 360;
-  if (diff < -180) diff += 360;
-  return diff;
-};
-
-/* ---------- Main Component ---------- */
-export default function InteractiveNav() {
-  // UI states
+export default function UniPathApp() {
   const [searchFrom, setSearchFrom] = useState('');
   const [searchTo, setSearchTo] = useState('');
   const [selectedFrom, setSelectedFrom] = useState(null);
@@ -116,36 +117,22 @@ export default function InteractiveNav() {
   const [route, setRoute] = useState(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  // ========== ADD MISSING state for instruction text ==========
-  const [instructionText, setInstructionText] = useState("");
-
-  // ========== automatic navigation (no UI changes) ==========
-  const [navigating, setNavigating] = useState(false);
-  const [segmentIndex, setSegmentIndex] = useState(0);
-  const stepsCountRef = useRef(0);
-  const targetStepsRef = useRef(0);
-  const [mode, setMode] = useState("sensors"); // sensors mode only in final
-  const [stepLength, setStepLength] = useState(0.7);
-  const [heading, setHeading] = useState(null);
-  const motionHandlerRef = useRef(null);
-  const orientHandlerRef = useRef(null);
-  const [sensorAvailable, setSensorAvailable] = useState({ motion: false, orientation: false });
-  const accelBufferRef = useRef([]);
-  const accelLastPeakTime = useRef(0);
-
-  // step detection tuning
-  const MIN_STEP_GAP = 300;
-  const PEAK_THRESHOLD = 1.1;
-
-  // ============== filtered lists (existing) ==============
   const filteredLocationsFrom = campusLocations.filter(loc =>
     loc.name.toLowerCase().includes(searchFrom.toLowerCase())
   );
+
   const filteredLocationsTo = campusLocations.filter(loc =>
     loc.name.toLowerCase().includes(searchTo.toLowerCase())
   );
 
-  // ============== existing helpers ==============
+  const handleFindRoute = () => {
+    if (selectedFrom && selectedTo) {
+      const result = findPath(selectedFrom.id, selectedTo.id);
+      setRoute(result);
+      if (result) setTimeout(() => speakDirections(result), 500);
+    }
+  };
+
   const getBadgeColor = (type) => {
     const colors = { gate: 'success', academic: 'primary', facility: 'warning', sports: 'danger' };
     return colors[type] || 'secondary';
@@ -161,6 +148,7 @@ export default function InteractiveNav() {
     const dy = toLoc.y - fromLoc.y;
     const angle = Math.atan2(dy, dx) * (180 / Math.PI);
     
+    // Convert angle to compass direction
     if (angle >= -22.5 && angle < 22.5) return "East";
     if (angle >= 22.5 && angle < 67.5) return "Southeast";
     if (angle >= 67.5 && angle < 112.5) return "South";
@@ -177,231 +165,32 @@ export default function InteractiveNav() {
       (p.from === fromLoc.id && p.to === toLoc.id) || 
       (p.to === fromLoc.id && p.from === toLoc.id)
     );
-    return path ? path.distance : Math.round(Math.hypot(toLoc.x - fromLoc.x, toLoc.y - fromLoc.y));
+    return path ? path.distance : 0;
   };
 
-  // ============== speech functions ==============
-  const speak = (text) => {
-    if (!('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.95;
-      utterance.lang = 'en-US';
-      utterance.onstart = () => setIsSpeaking(true);
-      utterance.onend = () => setIsSpeaking(false);
-      utterance.onerror = () => setIsSpeaking(false);
-      window.speechSynthesis.speak(utterance);
-    } catch (e) {
-      console.warn("Speech failed", e);
-    }
-  };
-
-  const stopSpeaking = () => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-    }
-  };
-
-  // ============== SENSOR LOGIC ==============
-  const startSensors = async () => {
-    try {
-      if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
-        const perm = await DeviceMotionEvent.requestPermission();
-        setSensorAvailable(s => ({ ...s, motion: perm === "granted" }));
-      } else {
-        setSensorAvailable(s => ({ ...s, motion: "DeviceMotionEvent" in window }));
-      }
-    } catch (e) {
-      setSensorAvailable(s => ({ ...s, motion: false }));
-    }
-
-    try {
-      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-        const perm = await DeviceOrientationEvent.requestPermission();
-        setSensorAvailable(s => ({ ...s, orientation: perm === "granted" }));
-      } else {
-        setSensorAvailable(s => ({ ...s, orientation: "DeviceOrientationEvent" in window }));
-      }
-    } catch (e) {
-      setSensorAvailable(s => ({ ...s, orientation: false }));
-    }
-
-    if (!motionHandlerRef.current && ("DeviceMotionEvent" in window)) {
-      const onMotion = (ev) => {
-        const acc = ev.acceleration || ev.accelerationIncludingGravity;
-        if (!acc) return;
-        const ax = acc.x || 0;
-        const ay = acc.y || 0;
-        const az = acc.z || 0;
-        const mag = Math.sqrt(ax*ax + ay*ay + az*az);
-        accelBufferRef.current.push({ t: Date.now(), v: mag });
-        if (accelBufferRef.current.length > 12) accelBufferRef.current.shift();
-
-        const last = accelBufferRef.current[accelBufferRef.current.length - 1];
-        const prev = accelBufferRef.current[accelBufferRef.current.length - 2];
-        if (!prev) return;
-
-        const now = Date.now();
-        if (prev.v < PEAK_THRESHOLD && last.v >= PEAK_THRESHOLD && now - accelLastPeakTime.current > MIN_STEP_GAP) {
-          accelLastPeakTime.current = now;
-          if (navigating) {
-            stepsCountRef.current += 1;
-            if (stepsCountRef.current >= targetStepsRef.current) {
-              advanceSegment();
-            }
-          }
-        }
-      };
-      window.addEventListener("devicemotion", onMotion);
-      motionHandlerRef.current = onMotion;
-    }
-
-    if (!orientHandlerRef.current && ("DeviceOrientationEvent" in window)) {
-      const onOrient = (ev) => {
-        const alpha = ev.alpha;
-        if (alpha != null) {
-          setHeading(normalizeDeg(alpha));
-        }
-      };
-      window.addEventListener("deviceorientation", onOrient);
-      orientHandlerRef.current = onOrient;
-    }
-  };
-
-  const stopSensors = () => {
-    if (motionHandlerRef.current) {
-      try { window.removeEventListener("devicemotion", motionHandlerRef.current); } catch(e) {}
-      motionHandlerRef.current = null;
-    }
-    if (orientHandlerRef.current) {
-      try { window.removeEventListener("deviceorientation", orientHandlerRef.current); } catch(e) {}
-      orientHandlerRef.current = null;
-    }
-    accelBufferRef.current = [];
-    accelLastPeakTime.current = 0;
-    setHeading(null);
-  };
-
-  // ============== NAVIGATION FLOW ==============
-  const metersToSteps = (meters) => Math.max(1, Math.ceil(meters / stepLength));
-
-  const computeSegmentBearing = (fromLoc, toLoc) => {
-    const dx = toLoc.x - fromLoc.x;
-    const dy = toLoc.y - fromLoc.y;
-    let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-    if (deg < 0) deg += 360;
-    return deg;
-  };
-
-  const signedDiff = (target, current) => {
-    let diff = normalizeDeg(target) - normalizeDeg(current);
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    return diff;
-  };
-
-  const headingToPhrase = (segBearing, curHeading) => {
-    if (curHeading == null) return "Walk straight";
-    const diff = signedDiff(segBearing, curHeading);
-    const absd = Math.abs(diff);
-    if (absd <= 30) return "Walk straight";
-    if (diff > 30 && diff <= 150) return "Turn right";
-    if (diff < -30 && diff >= -150) return "Turn left";
-    return "Make a U-turn";
-  };
-
-  const beginSegment = (i, pathResult = route) => {
-    if (!pathResult) return;
-    if (i >= pathResult.path.length - 1) {
-      const dest = getLocationById(pathResult.path[pathResult.path.length - 1]);
-      setInstructionText(`You have arrived at ${dest.name}.`);
-      speak(`You have arrived at ${dest.name}. Have a safe day!`);
-      setNavigating(false);
-      stopSensors();
-      return;
-    }
-
-    const fromId = pathResult.path[i];
-    const toId = pathResult.path[i + 1];
-    const fromLoc = getLocationById(fromId);
-    const toLoc = getLocationById(toId);
-
-    const segObj = campusPaths.find(p => (p.from === fromId && p.to === toId) || (p.to === fromId && p.from === toId));
-    const segMeters = segObj ? segObj.distance : Math.round(Math.hypot(toLoc.x - fromLoc.x, toLoc.y - fromLoc.y));
-    const neededSteps = metersToSteps(segMeters);
-
-    stepsCountRef.current = 0;
-    targetStepsRef.current = neededSteps;
-
-    const segBearing = computeSegmentBearing(fromLoc, toLoc);
-    const instrWord = headingToPhrase(segBearing, heading);
-    const spoken = `${instrWord}. Walk for about ${segMeters} meters towards ${toLoc.name}.`;
-    setInstructionText(spoken);
-    speak(spoken);
-
-    setSegmentIndex(i);
-  };
-
-  const advanceSegment = () => {
-    speak("Okay — proceeding to next instruction.");
-    setTimeout(() => {
-      const nextIndex = segmentIndex + 1;
-      setSegmentIndex(nextIndex);
-      beginSegment(nextIndex, route);
-    }, 600);
-  };
-
-  // ============== REPLACE handleFindRoute (auto nav start) ==============
-  const handleFindRoute = async () => {
-    if (selectedFrom && selectedTo) {
-      const result = findPath(selectedFrom.id, selectedTo.id);
-      setRoute(result);
-
-      if (!result) {
-        speak("Route not found.");
-        return;
-      }
-
-      const startName = getLocationById(result.path[0]).name;
-      const endName = getLocationById(result.path[result.path.length - 1]).name;
-      speak(`Navigation started. Route from ${startName} to ${endName}.`);
-
-      setNavigating(true);
-      setSegmentIndex(0);
-      stepsCountRef.current = 0;
-      targetStepsRef.current = 0;
-
-      await startSensors();
-
-      setTimeout(() => beginSegment(0, result), 500);
-    }
-  };
-
-  // ============== existing speakDirections (unchanged) ==============
   const speakDirections = (routeData = route) => {
     if (!routeData) return;
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-
-      const locations = routeData.path.map(locId =>
+      
+      const locations = routeData.path.map(locId => 
         campusLocations.find(l => l.id === locId)
       );
-
+      
       const walkingTime = Math.ceil(routeData.distance / 60);
-
+      
       let directions = `Navigation started. Route from ${locations[0].name} to ${locations[locations.length - 1].name}. `;
       directions += `Total distance is ${routeData.distance} meters. `;
       directions += `Estimated walking time is ${walkingTime} ${walkingTime === 1 ? 'minute' : 'minutes'}. `;
       directions += `Let's begin. `;
-
+      
+      // Step-by-step turn-by-turn directions
       for (let i = 0; i < locations.length - 1; i++) {
         const currentLoc = locations[i];
         const nextLoc = locations[i + 1];
         const direction = getDirection(currentLoc, nextLoc);
         const distance = getDistance(currentLoc, nextLoc);
-
+        
         if (i === 0) {
           directions += `Starting from ${currentLoc.name}. `;
           directions += `Head ${direction} towards ${nextLoc.name}. `;
@@ -411,9 +200,9 @@ export default function InteractiveNav() {
           directions += `Distance: ${distance} meters. `;
         }
       }
-
+      
       directions += `You have arrived at your destination: ${locations[locations.length - 1].name}. Have a safe journey!`;
-
+      
       const utterance = new SpeechSynthesisUtterance(directions);
       utterance.rate = 0.9;
       utterance.pitch = 1;
@@ -426,31 +215,12 @@ export default function InteractiveNav() {
     }
   };
 
-  const stopSpeakingLocal = () => {
+  const stopSpeaking = () => {
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
       setIsSpeaking(false);
     }
   };
-
-  // ============== cleanup on unmount ==============
-  useEffect(() => {
-    return () => {
-      stopSensors();
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ============== UI (unchanged) ==============
-  const filteredLocationsFromList = campusLocations.filter(loc =>
-    loc.name.toLowerCase().includes(searchFrom.toLowerCase())
-  );
-  const filteredLocationsToList = campusLocations.filter(loc =>
-    loc.name.toLowerCase().includes(searchTo.toLowerCase())
-  );
 
   return (
     <div style={{ 
@@ -494,7 +264,7 @@ export default function InteractiveNav() {
                 </div>
                 {searchFrom && (
                   <div className="list-group mt-2" style={{ maxHeight: '200px', overflowY: 'auto', borderRadius: '10px' }}>
-                    {filteredLocationsFromList.map(loc => (
+                    {filteredLocationsFrom.map(loc => (
                       <button
                         key={loc.id}
                         onClick={() => { setSelectedFrom(loc); setSearchFrom(loc.name); }}
@@ -534,7 +304,7 @@ export default function InteractiveNav() {
                 </div>
                 {searchTo && (
                   <div className="list-group mt-2" style={{ maxHeight: '200px', overflowY: 'auto', borderRadius: '10px' }}>
-                    {filteredLocationsToList.map(loc => (
+                    {filteredLocationsTo.map(loc => (
                       <button
                         key={loc.id}
                         onClick={() => { setSelectedTo(loc); setSearchTo(loc.name); }}
@@ -579,7 +349,7 @@ export default function InteractiveNav() {
                   <div className="d-flex justify-content-between align-items-center mb-3">
                     <h6 className="mb-0 fw-bold text-primary">🗺️ Route Details</h6>
                     {isSpeaking ? (
-                      <button onClick={stopSpeakingLocal} className="btn btn-danger btn-sm" style={{ borderRadius: '8px' }}>
+                      <button onClick={stopSpeaking} className="btn btn-danger btn-sm" style={{ borderRadius: '8px' }}>
                         ⏹️ Stop
                       </button>
                     ) : (
@@ -796,19 +566,13 @@ export default function InteractiveNav() {
                       </svg>
                       <span>Other Facility</span>
                     </div>
-
-                    <div style={{ marginTop: 8 }}>
-                      <small className="text-muted">Automatic navigation: {navigating ? 'active' : 'inactive'}</small>
-                      <div className="small text-muted">Sensors: {sensorAvailable.motion ? 'motion ✓' : 'motion ✕'}, {sensorAvailable.orientation ? 'orientation ✓' : 'orientation ✕'}</div>
-                      <div className="small text-muted">Instruction: {instructionText || '—'}</div>
-                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div> 
+      </div>
     </div>
   );
 }
