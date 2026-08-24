@@ -15,7 +15,7 @@ export default function LocationSearchBox({
   extraAction,
 }) {
   return (
-    <div className="up-card shadow-lg mb-3">
+    <div className="up-card shadow-lg mb-4">
       <div className="card-body">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <label className="up-field-label mb-0" style={{ color: accentColor }}>{icon} {label}</label>

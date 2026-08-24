@@ -84,8 +84,8 @@ body {
 .up-page {
   position: relative;
   min-height: 100vh;
-  padding-top: 20px;
-  padding-bottom: 20px;
+  padding-top: 32px;
+  padding-bottom: 32px;
   background-color: var(--up-bg-base);
   background-image: radial-gradient(1100px circle at 6% -12%, var(--up-blob-1), transparent 55%),
     radial-gradient(1000px circle at 108% 8%, var(--up-blob-2), transparent 55%),
@@ -114,6 +114,10 @@ body {
 .up-card ::-webkit-scrollbar-thumb {
   background: var(--up-glass-border);
   border-radius: 8px;
+}
+
+.up-card > .card-body {
+  padding: 1.6rem;
 }
 
 .up-accent-text {
@@ -234,6 +238,7 @@ body {
   background: var(--up-input-bg);
   color: var(--up-text);
   font-size: 14px;
+  padding: 0.65rem 0.9rem;
   box-shadow: none;
 }
 .up-glass-input.form-control:focus {

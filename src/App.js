@@ -171,7 +171,7 @@ function UniPathApp() {
             <button
               onClick={handleFindRoute}
               disabled={!selectedFrom || !selectedTo}
-              className="btn btn-lg w-100 mb-3 shadow-lg text-white fw-bold up-primary-btn"
+              className="btn btn-lg w-100 mb-4 shadow-lg text-white fw-bold up-primary-btn"
             >
               🧭 {t.findRoute}
             </button>
