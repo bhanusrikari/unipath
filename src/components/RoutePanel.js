@@ -18,7 +18,7 @@ export default function RoutePanel({
   return (
     <div className="up-card shadow-lg">
       <div className="card-body">
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <h6 className="mb-0 fw-bold up-accent-text">🗺️ {t.routeDetails}</h6>
           {isSpeaking ? (
             <button onClick={onStop} className="btn btn-danger btn-sm" style={{ borderRadius: '8px' }}>

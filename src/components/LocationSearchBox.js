@@ -17,7 +17,7 @@ export default function LocationSearchBox({
   return (
     <div className="up-card shadow-lg mb-3">
       <div className="card-body">
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <label className="up-field-label mb-0" style={{ color: accentColor }}>{icon} {label}</label>
           {extraAction}
         </div>
@@ -50,8 +50,8 @@ export default function LocationSearchBox({
         )}
         {selected && (
           <div className="up-chip mt-2" style={{ borderLeftColor: accentColor }}>
-            <small className="fw-bold mb-0">{selected.name}</small>
-            <span className={`badge bg-${badgeColorFn(selected.type)}`}>{selected.type}</span>
+            <small className="up-chip-name fw-bold mb-0" title={selected.name}>{selected.name}</small>
+            <span className={`badge up-chip-badge bg-${badgeColorFn(selected.type)}`}>{selected.type}</span>
           </div>
         )}
       </div>

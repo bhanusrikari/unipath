@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { getLocationColor, PALETTE } from '../data/campusData';
 import { latLngToXY, isWithinCampus } from '../utils/geo';
+import { computeLabelPlacements } from '../utils/labelLayout';
 
 export default function CampusMap({
   locations,
@@ -14,6 +15,7 @@ export default function CampusMap({
   gpsPosition,
 }) {
   const { t } = useLanguage();
+  const labelPlacements = useMemo(() => computeLabelPlacements(locations), [locations]);
 
   let gpsMarker = null;
   let outsideCampus = false;
@@ -131,18 +133,25 @@ export default function CampusMap({
                     />
                   )}
 
-                  <rect
-                    x={loc.x - loc.name.length * 3}
-                    y={loc.y - 28}
-                    width={loc.name.length * 6}
-                    height={16}
-                    fill="white"
-                    opacity="0.95"
-                    rx="4"
-                  />
-                  <text x={loc.x} y={loc.y - 17} textAnchor="middle" fontSize="11" fontWeight="800" fill="#1f2937">
-                    {loc.name}
-                  </text>
+                  {(() => {
+                    const p = labelPlacements[loc.id];
+                    return (
+                      <>
+                        <rect x={p.rectX} y={p.rectY} width={p.rectW} height={p.rectH} fill="white" opacity="0.95" rx="4" />
+                        <text
+                          x={p.textX}
+                          y={p.textY}
+                          textAnchor={p.textAnchor}
+                          dominantBaseline="central"
+                          fontSize="11"
+                          fontWeight="800"
+                          fill="#1f2937"
+                        >
+                          {loc.name}
+                        </text>
+                      </>
+                    );
+                  })()}
                 </g>
               );
             })}

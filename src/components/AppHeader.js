@@ -10,9 +10,9 @@ export default function AppHeader({ gpsEnabled, onToggleGps, gpsStatus }) {
     <div className="up-card up-header-card shadow-lg mb-4">
       <div className="card-body py-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
-          <div className="d-flex align-items-center gap-3 flex-grow-1">
+          <div className="d-flex align-items-center gap-3 flex-grow-1" style={{ minWidth: 0 }}>
             <div className="up-logo-badge">🧭</div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h1 className="up-title mb-0">{t.appTitle}</h1>
               <p className="up-subtitle mb-0">{t.appSubtitle}</p>
             </div>

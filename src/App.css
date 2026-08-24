@@ -273,6 +273,16 @@ body {
   background: var(--up-input-bg);
   border-left: 4px solid transparent;
 }
+.up-chip-name {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.up-chip-badge {
+  flex-shrink: 0;
+}
 
 /* Buttons */
 .up-primary-btn {
