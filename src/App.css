@@ -1,38 +1,142 @@
-.App {
-  text-align: center;
+:root {
+  --up-bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --up-card-bg: #ffffff;
+  --up-card-text: #212529;
+  --up-inset-bg: #f8f9fa;
+  --up-inset-accent-bg: #eef2ff;
+  --up-accent-text: #0d6efd;
+  --up-suggestion-hover: #f1f3f9;
+  --up-map-gradient: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+  --up-legend-bg: rgba(255, 255, 255, 0.95);
+  --up-legend-text: #212529;
 }
 
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
+[data-theme='dark'] {
+  --up-bg-gradient: linear-gradient(135deg, #1e1b3a 0%, #2c1f4a 100%);
+  --up-card-bg: #1f2333;
+  --up-card-text: #e8e9f3;
+  --up-inset-bg: #2a2f45;
+  --up-inset-accent-bg: #33305a;
+  --up-accent-text: #8ab4ff;
+  --up-suggestion-hover: #2a2f45;
+  --up-map-gradient: linear-gradient(135deg, #16382b 0%, #12251f 100%);
+  --up-legend-bg: rgba(31, 35, 51, 0.95);
+  --up-legend-text: #e8e9f3;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
+body {
+  transition: background-color 0.3s ease;
 }
 
-.App-header {
-  background-color: #282c34;
+.up-page {
+  background: var(--up-bg-gradient);
   min-height: 100vh;
+  padding-top: 20px;
+  padding-bottom: 20px;
+  transition: background 0.4s ease;
+}
+
+.up-card {
+  border-radius: 15px;
+  border: none;
+  background-color: var(--up-card-bg);
+  color: var(--up-card-text);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.up-header-card {
+  background: var(--up-bg-gradient);
+}
+
+.up-accent-text {
+  color: var(--up-accent-text) !important;
+}
+
+.up-inset-panel {
+  background-color: var(--up-inset-bg);
+}
+
+.up-inset-panel-accent {
+  background-color: var(--up-inset-accent-bg);
+}
+
+.up-suggestion-list .list-group-item {
+  background-color: var(--up-card-bg);
+  color: var(--up-card-text);
+}
+
+.up-suggestion-list .list-group-item:hover {
+  background-color: var(--up-suggestion-hover);
+}
+
+.up-primary-btn {
+  background: var(--up-bg-gradient);
+  border: none;
+  border-radius: 12px;
+  padding: 15px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.up-primary-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.45);
+}
+
+.up-primary-btn:disabled {
+  opacity: 0.6;
+}
+
+.up-pill-btn {
+  border-radius: 20px;
+}
+
+.up-pill-select {
+  border-radius: 20px;
+  width: auto;
+}
+
+.up-route-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: calc(10px + 2vmin);
   color: white;
+  font-size: 10px;
+  font-weight: bold;
 }
 
-.App-link {
-  color: #61dafb;
+.up-route-line {
+  width: 3px;
+  height: 30px;
+  background-color: #dee2e6;
+  border-radius: 2px;
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
+.up-map-surface {
+  background: var(--up-map-gradient);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: inset 0 2px 15px rgba(0, 0, 0, 0.1);
+  transition: background 0.4s ease;
+}
+
+.up-legend-card {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  margin: 12px;
+  padding: 12px;
+  font-size: 12px;
+  border-radius: 12px;
+  background-color: var(--up-legend-bg);
+  color: var(--up-legend-text);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+}
+
+@media (max-width: 991px) {
+  .up-map-surface {
+    height: 500px !important;
   }
 }

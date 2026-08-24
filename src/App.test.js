@@ -1,8 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import App from './App';
 
-test('renders learn react link', () => {
+test('renders the UNIPATH header', () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+  const headerElement = screen.getByText(/UNIPATH/i);
+  expect(headerElement).toBeInTheDocument();
+});
+
+test('renders the starting point search box', () => {
+  render(<App />);
+  expect(screen.getByPlaceholderText(/search starting location/i)).toBeInTheDocument();
 });
