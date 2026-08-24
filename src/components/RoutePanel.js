@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { getDirection, getEdgeDistance } from '../utils/pathfinding';
+import { PALETTE } from '../data/campusData';
 
 export default function RoutePanel({
   route,
@@ -47,8 +48,8 @@ export default function RoutePanel({
             </div>
           )}
         </div>
-        <hr />
-        <p className="small fw-bold text-muted mb-2">🛤️ {t.yourRoute}:</p>
+        <hr style={{ borderColor: 'var(--up-divider)', opacity: 1 }} />
+        <p className="small fw-bold up-text-muted mb-2">🛤️ {t.yourRoute}:</p>
         <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
           {route.path.map((locId, idx) => {
             const loc = locations.find((l) => l.id === locId);
@@ -69,7 +70,7 @@ export default function RoutePanel({
                       className="up-route-dot"
                       style={{
                         backgroundColor:
-                          idx === 0 ? '#198754' : idx === route.path.length - 1 ? '#dc3545' : '#0d6efd',
+                          idx === 0 ? PALETTE.start : idx === route.path.length - 1 ? PALETTE.end : PALETTE.route,
                       }}
                     >
                       {idx + 1}
@@ -79,7 +80,7 @@ export default function RoutePanel({
                   <div className="pt-1">
                     <small><strong>{loc.name}</strong></small>
                     {directionText && (
-                      <div className="text-muted" style={{ fontSize: '11px', marginTop: '2px' }}>
+                      <div className="up-text-muted" style={{ fontSize: '11px', marginTop: '2px' }}>
                         {directionText}
                       </div>
                     )}

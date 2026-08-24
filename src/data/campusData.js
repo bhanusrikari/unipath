@@ -43,12 +43,21 @@ export const campusPaths = [
   { from: 2, to: 7, distance: 140 }, { from: 1, to: 3, distance: 120 }
 ];
 
+// Jewel-tone palette shared by the map, route timeline and Bootstrap theme
+// overrides (see App.css) so every colored element in the app agrees.
+export const PALETTE = {
+  start: '#10b981', // emerald
+  end: '#f43f5e', // rose
+  route: '#6366f1', // indigo
+  gps: '#06b6d4', // cyan
+};
+
 export const getBadgeColor = (type) => {
   const colors = { gate: 'success', academic: 'primary', facility: 'warning', sports: 'danger' };
   return colors[type] || 'secondary';
 };
 
 export const getLocationColor = (type) => {
-  const colors = { gate: '#198754', academic: '#0d6efd', facility: '#ffc107', sports: '#dc3545' };
-  return colors[type] || '#6c757d';
+  const colors = { gate: '#10b981', academic: '#6366f1', facility: '#f59e0b', sports: '#f43f5e' };
+  return colors[type] || '#64748b';
 };

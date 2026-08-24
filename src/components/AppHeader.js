@@ -10,16 +10,17 @@ export default function AppHeader({ gpsEnabled, onToggleGps, gpsStatus }) {
     <div className="up-card up-header-card shadow-lg mb-4">
       <div className="card-body py-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3">
-          <div className="text-center text-md-start flex-grow-1">
-            <h1 className="display-5 fw-bold text-white mb-0" style={{ letterSpacing: '2px' }}>
-              🧭 {t.appTitle}
-            </h1>
-            <p className="text-white-50 mb-0 mt-1">{t.appSubtitle}</p>
+          <div className="d-flex align-items-center gap-3 flex-grow-1">
+            <div className="up-logo-badge">🧭</div>
+            <div>
+              <h1 className="up-title mb-0">{t.appTitle}</h1>
+              <p className="up-subtitle mb-0">{t.appSubtitle}</p>
+            </div>
           </div>
           <div className="d-flex align-items-center gap-2 flex-wrap justify-content-center">
             <button
               onClick={onToggleGps}
-              className={`btn btn-sm fw-bold up-pill-btn ${gpsEnabled ? 'btn-light' : 'btn-outline-light'}`}
+              className={`up-pill-btn ${gpsEnabled ? 'up-pill-btn--active' : ''}`}
               aria-pressed={gpsEnabled}
               title={t.liveLocation}
             >
@@ -27,7 +28,7 @@ export default function AppHeader({ gpsEnabled, onToggleGps, gpsStatus }) {
               {gpsEnabled && gpsStatus === 'locating' && `… ${t.locating}`}
             </button>
             <select
-              className="form-select form-select-sm up-pill-select"
+              className="up-pill-select"
               value={lang}
               onChange={(e) => setLang(e.target.value)}
               aria-label="Language"
@@ -38,7 +39,7 @@ export default function AppHeader({ gpsEnabled, onToggleGps, gpsStatus }) {
             </select>
             <button
               onClick={toggleTheme}
-              className="btn btn-sm btn-outline-light up-pill-btn"
+              className="up-pill-btn up-pill-btn--icon"
               aria-label={theme === 'light' ? t.darkMode : t.lightMode}
               title={theme === 'light' ? t.darkMode : t.lightMode}
             >

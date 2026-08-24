@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { ThemeProvider } from './theme/ThemeContext';
-import { campusLocations, campusPaths, getBadgeColor } from './data/campusData';
+import { campusLocations, campusPaths, getBadgeColor, PALETTE } from './data/campusData';
 import { findPath, getDirection, getEdgeDistance } from './utils/pathfinding';
 import { xyToLatLng, haversineMeters } from './utils/geo';
 import useGeolocation from './hooks/useGeolocation';
@@ -134,9 +134,7 @@ function UniPathApp() {
             <LocationSearchBox
               label={t.startingPoint}
               icon="📍"
-              labelColorClass="up-accent-text"
-              badgeIconColorClass="bg-primary"
-              alertClass="alert-success"
+              accentColor={PALETTE.start}
               badgeColorFn={getBadgeColor}
               searchValue={searchFrom}
               onSearchChange={(v) => setSearchFrom(v)}
@@ -148,8 +146,7 @@ function UniPathApp() {
               extraAction={
                 <button
                   onClick={handleUseMyLocation}
-                  className="btn btn-sm btn-outline-primary"
-                  style={{ borderRadius: '20px', fontSize: '11px' }}
+                  className="up-pill-btn up-pill-btn--sm"
                   title={t.useMyLocation}
                 >
                   📡 {t.useMyLocation}
@@ -160,9 +157,7 @@ function UniPathApp() {
             <LocationSearchBox
               label={t.destination}
               icon="🎯"
-              labelColorClass="text-danger"
-              badgeIconColorClass="bg-danger"
-              alertClass="alert-danger"
+              accentColor={PALETTE.end}
               badgeColorFn={getBadgeColor}
               searchValue={searchTo}
               onSearchChange={(v) => setSearchTo(v)}

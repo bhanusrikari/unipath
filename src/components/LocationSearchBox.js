@@ -3,9 +3,7 @@ import React from 'react';
 export default function LocationSearchBox({
   label,
   icon,
-  labelColorClass,
-  badgeIconColorClass,
-  alertClass,
+  accentColor,
   badgeColorFn,
   searchValue,
   onSearchChange,
@@ -20,19 +18,18 @@ export default function LocationSearchBox({
     <div className="up-card shadow-lg mb-3">
       <div className="card-body">
         <div className="d-flex justify-content-between align-items-center mb-3">
-          <label className={`form-label fw-bold ${labelColorClass} mb-0`}>{icon} {label}</label>
+          <label className="up-field-label mb-0" style={{ color: accentColor }}>{icon} {label}</label>
           {extraAction}
         </div>
-        <div className="input-group mb-2">
-          <span className={`input-group-text ${badgeIconColorClass} text-white border-0`}>🔍</span>
+        <div className="up-input-wrap mb-2">
+          <span className="up-input-icon" style={{ backgroundColor: accentColor }}>🔍</span>
           <input
             type="text"
-            className="form-control border-0 shadow-sm"
+            className="form-control up-glass-input"
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={placeholder}
             aria-label={label}
-            style={{ fontSize: '14px' }}
           />
         </div>
         {searchValue && (
@@ -41,23 +38,20 @@ export default function LocationSearchBox({
               <button
                 key={loc.id}
                 onClick={() => onSelect(loc)}
-                className="list-group-item list-group-item-action border-0 mb-1"
-                style={{ fontSize: '13px', borderRadius: '8px' }}
+                className="list-group-item list-group-item-action up-suggestion-item mb-1"
               >
                 📌 {loc.name}
               </button>
             ))}
             {filtered.length === 0 && (
-              <div className="text-muted small p-2">{noMatchesText}</div>
+              <div className="up-text-muted small p-2">{noMatchesText}</div>
             )}
           </div>
         )}
         {selected && (
-          <div className={`alert ${alertClass} mt-2 mb-0`} style={{ borderRadius: '10px' }}>
-            <div className="d-flex justify-content-between align-items-center">
-              <small className="fw-bold mb-0">{selected.name}</small>
-              <span className={`badge bg-${badgeColorFn(selected.type)}`}>{selected.type}</span>
-            </div>
+          <div className="up-chip mt-2" style={{ borderLeftColor: accentColor }}>
+            <small className="fw-bold mb-0">{selected.name}</small>
+            <span className={`badge bg-${badgeColorFn(selected.type)}`}>{selected.type}</span>
           </div>
         )}
       </div>
