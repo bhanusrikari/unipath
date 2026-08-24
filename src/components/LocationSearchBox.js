@@ -13,6 +13,7 @@ export default function LocationSearchBox({
   placeholder,
   noMatchesText,
   extraAction,
+  liveMode,
 }) {
   return (
     <div className="up-card shadow-lg mb-4">
@@ -22,17 +23,18 @@ export default function LocationSearchBox({
           {extraAction}
         </div>
         <div className="up-input-wrap mb-2">
-          <span className="up-input-icon" style={{ backgroundColor: accentColor }}>🔍</span>
+          <span className="up-input-icon" style={{ backgroundColor: accentColor }}>{liveMode ? '📡' : '🔍'}</span>
           <input
             type="text"
             className="form-control up-glass-input"
-            value={searchValue}
+            value={liveMode ? '' : searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={placeholder}
             aria-label={label}
+            disabled={liveMode}
           />
         </div>
-        {searchValue && (
+        {!liveMode && searchValue && (
           <div className="list-group mt-2 up-suggestion-list" style={{ maxHeight: '200px', overflowY: 'auto', borderRadius: '10px' }}>
             {filtered.map((loc) => (
               <button
@@ -51,7 +53,10 @@ export default function LocationSearchBox({
         {selected && (
           <div className="up-chip mt-2" style={{ borderLeftColor: accentColor }}>
             <small className="up-chip-name fw-bold mb-0" title={selected.name}>{selected.name}</small>
-            <span className={`badge up-chip-badge bg-${badgeColorFn(selected.type)}`}>{selected.type}</span>
+            <div className="d-flex align-items-center gap-2" style={{ flexShrink: 0 }}>
+              {liveMode && <span className="up-live-dot" title="Live" />}
+              <span className={`badge up-chip-badge bg-${badgeColorFn(selected.type)}`}>{selected.type}</span>
+            </div>
           </div>
         )}
       </div>

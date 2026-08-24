@@ -36,6 +36,9 @@ const translations = {
     darkMode: 'Switch to dark mode',
     lightMode: 'Switch to light mode',
     campusMap: 'Campus Map',
+    livePlaceholder: 'Tracking your live location…',
+    liveTrackingHint: 'Live tracking — your route updates as you walk.',
+    arrivedBanner: (name) => `🎉 You've arrived at ${name}!`,
     directions: {
       North: 'North', South: 'South', East: 'East', West: 'West',
       Northeast: 'Northeast', Northwest: 'Northwest',
@@ -90,6 +93,9 @@ const translations = {
     darkMode: 'डार्क मोड में बदलें',
     lightMode: 'लाइट मोड में बदलें',
     campusMap: 'कैंपस मानचित्र',
+    livePlaceholder: 'आपका लाइव स्थान ट्रैक किया जा रहा है…',
+    liveTrackingHint: 'लाइव ट्रैकिंग — चलते समय आपका मार्ग अपडेट होता रहेगा।',
+    arrivedBanner: (name) => `🎉 आप अपने गंतव्य ${name} पर पहुँच गए हैं!`,
     directions: {
       North: 'उत्तर', South: 'दक्षिण', East: 'पूर्व', West: 'पश्चिम',
       Northeast: 'उत्तर-पूर्व', Northwest: 'उत्तर-पश्चिम',
@@ -144,6 +150,9 @@ const translations = {
     darkMode: 'డార్క్ మోడ్‌కు మార్చండి',
     lightMode: 'లైట్ మోడ్‌కు మార్చండి',
     campusMap: 'క్యాంపస్ మ్యాప్',
+    livePlaceholder: 'మీ లైవ్ లొకేషన్‌ను ట్రాక్ చేస్తోంది…',
+    liveTrackingHint: 'లైవ్ ట్రాకింగ్ — మీరు నడుస్తున్నప్పుడు మీ మార్గం అప్‌డేట్ అవుతుంది.',
+    arrivedBanner: (name) => `🎉 మీరు మీ గమ్యస్థానం ${name} చేరుకున్నారు!`,
     directions: {
       North: 'ఉత్తరం', South: 'దక్షిణం', East: 'తూర్పు', West: 'పడమర',
       Northeast: 'ఈశాన్యం', Northwest: 'వాయువ్యం',

@@ -1,15 +1,19 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import { campusLocations, campusPaths, getBadgeColor, PALETTE } from './data/campusData';
 import { findPath, getDirection, getEdgeDistance } from './utils/pathfinding';
-import { xyToLatLng, haversineMeters } from './utils/geo';
+import { xyToLatLng, haversineMeters, findNearestLocation } from './utils/geo';
 import useGeolocation from './hooks/useGeolocation';
 import AppHeader from './components/AppHeader';
 import LocationSearchBox from './components/LocationSearchBox';
 import RoutePanel from './components/RoutePanel';
 import CampusMap from './components/CampusMap';
 import './App.css';
+
+// Once the live GPS fix is within this many metres of the destination, the
+// walk is considered complete.
+const ARRIVAL_RADIUS_METERS = 20;
 
 function UniPathApp() {
   const { t } = useLanguage();
@@ -21,8 +25,22 @@ function UniPathApp() {
   const [route, setRoute] = useState(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [gpsEnabled, setGpsEnabled] = useState(false);
+  const [arrived, setArrived] = useState(false);
 
   const { position: gpsPosition, status: gpsStatus } = useGeolocation(gpsEnabled);
+
+  // The node closest to the live GPS fix — once GPS is on, this becomes the
+  // route's actual starting point instead of whatever was manually picked.
+  const liveNearest = useMemo(
+    () => (gpsEnabled && gpsPosition ? findNearestLocation(gpsPosition.lat, gpsPosition.lng, campusLocations) : null),
+    [gpsEnabled, gpsPosition]
+  );
+  const effectiveFrom = liveNearest ? liveNearest.location : selectedFrom;
+
+  // Tracks which node the currently-drawn route was last computed from, so
+  // the reroute effect below only fires when the walker has actually reached
+  // a new node rather than on every GPS jitter.
+  const lastRoutedFromIdRef = useRef(null);
 
   const filteredLocationsFrom = campusLocations.filter((loc) =>
     loc.name.toLowerCase().includes(searchFrom.toLowerCase())
@@ -32,42 +50,59 @@ function UniPathApp() {
   );
 
   const handleFindRoute = () => {
-    if (selectedFrom && selectedTo) {
-      const result = findPath(selectedFrom.id, selectedTo.id, campusLocations, campusPaths);
+    if (effectiveFrom && selectedTo) {
+      const result = findPath(effectiveFrom.id, selectedTo.id, campusLocations, campusPaths);
       setRoute(result);
+      lastRoutedFromIdRef.current = effectiveFrom.id;
+      setArrived(false);
       if (result) setTimeout(() => speakDirections(result), 500);
     }
   };
 
-  const nearestLocationToGps = () => {
-    if (!gpsPosition) return null;
-    let best = null;
-    let bestDist = Infinity;
-    campusLocations.forEach((loc) => {
-      const { lat, lng } = xyToLatLng(loc.x, loc.y);
-      const d = haversineMeters(gpsPosition.lat, gpsPosition.lng, lat, lng);
-      if (d < bestDist) {
-        bestDist = d;
-        best = loc;
-      }
-    });
-    return best;
-  };
-
-  const handleUseMyLocation = () => {
-    setGpsEnabled(true);
-    const nearest = nearestLocationToGps();
-    if (nearest) {
-      setSelectedFrom(nearest);
-      setSearchFrom(nearest.name);
-    }
-  };
+  const handleUseMyLocation = () => setGpsEnabled(true);
 
   const liveDistanceToDestination = useMemo(() => {
     if (!gpsEnabled || !gpsPosition || !selectedTo) return null;
     const { lat, lng } = xyToLatLng(selectedTo.x, selectedTo.y);
     return haversineMeters(gpsPosition.lat, gpsPosition.lng, lat, lng);
   }, [gpsEnabled, gpsPosition, selectedTo]);
+
+  // Re-path from wherever the walker actually is whenever GPS says they've
+  // reached a different node than the one the current route started from.
+  useEffect(() => {
+    if (!gpsEnabled || !route || !selectedTo || !effectiveFrom || arrived) return;
+    if (effectiveFrom.id === lastRoutedFromIdRef.current) return;
+    if (effectiveFrom.id === selectedTo.id) return;
+    lastRoutedFromIdRef.current = effectiveFrom.id;
+    const result = findPath(effectiveFrom.id, selectedTo.id, campusLocations, campusPaths);
+    setRoute(result);
+  }, [gpsEnabled, effectiveFrom, route, selectedTo, arrived]);
+
+  // Fresh destination -> fresh navigation state.
+  useEffect(() => {
+    setArrived(false);
+    lastRoutedFromIdRef.current = null;
+  }, [selectedTo?.id]);
+
+  // Arrival detection: once within range of the destination, announce it
+  // once (guarded by `arrived`) instead of continuing to reroute.
+  useEffect(() => {
+    if (!gpsEnabled || !selectedTo || liveDistanceToDestination == null || arrived) return;
+    if (liveDistanceToDestination > ARRIVAL_RADIUS_METERS) return;
+    setArrived(true);
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(
+        `${t.voice.youHaveArrived(selectedTo.name)} ${t.voice.haveSafeJourney}`
+      );
+      utterance.rate = 0.9;
+      utterance.lang = t.langCode;
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+      window.speechSynthesis.speak(utterance);
+    }
+  }, [gpsEnabled, selectedTo, liveDistanceToDestination, arrived, t]);
 
   const speakDirections = (routeData = route) => {
     if (!routeData) return;
@@ -140,9 +175,10 @@ function UniPathApp() {
               onSearchChange={(v) => setSearchFrom(v)}
               filtered={filteredLocationsFrom}
               onSelect={(loc) => { setSelectedFrom(loc); setSearchFrom(loc.name); }}
-              selected={selectedFrom}
-              placeholder={t.searchStart}
+              selected={effectiveFrom}
+              placeholder={gpsEnabled ? t.livePlaceholder : t.searchStart}
               noMatchesText={t.noMatches}
+              liveMode={gpsEnabled}
               extraAction={
                 <button
                   onClick={handleUseMyLocation}
@@ -170,7 +206,7 @@ function UniPathApp() {
 
             <button
               onClick={handleFindRoute}
-              disabled={!selectedFrom || !selectedTo}
+              disabled={!effectiveFrom || !selectedTo}
               className="btn btn-lg w-100 mb-4 shadow-lg text-white fw-bold up-primary-btn"
             >
               🧭 {t.findRoute}
@@ -184,6 +220,9 @@ function UniPathApp() {
               onSpeak={() => speakDirections()}
               onStop={stopSpeaking}
               liveDistanceToDestination={liveDistanceToDestination}
+              liveTrackingActive={gpsEnabled && !!route}
+              arrived={arrived}
+              destinationName={selectedTo?.name}
             />
           </div>
 
@@ -192,7 +231,7 @@ function UniPathApp() {
               locations={campusLocations}
               paths={campusPaths}
               route={route}
-              selectedFrom={selectedFrom}
+              selectedFrom={effectiveFrom}
               selectedTo={selectedTo}
               gpsEnabled={gpsEnabled}
               gpsStatus={gpsStatus}

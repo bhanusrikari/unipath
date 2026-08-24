@@ -48,3 +48,19 @@ const MAP_MARGIN = 150;
 export function isWithinCampus(x, y) {
   return x >= -MAP_MARGIN && x <= 700 + MAP_MARGIN && y >= -MAP_MARGIN && y <= 700 + MAP_MARGIN;
 }
+
+// Finds whichever campus location a live GPS fix is currently closest to,
+// used to drive "you are here" auto-routing.
+export function findNearestLocation(lat, lng, locations) {
+  let best = null;
+  let bestDistance = Infinity;
+  locations.forEach((loc) => {
+    const locLatLng = xyToLatLng(loc.x, loc.y);
+    const distance = haversineMeters(lat, lng, locLatLng.lat, locLatLng.lng);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = loc;
+    }
+  });
+  return best ? { location: best, distance: bestDistance } : null;
+}

@@ -11,6 +11,9 @@ export default function RoutePanel({
   onSpeak,
   onStop,
   liveDistanceToDestination,
+  liveTrackingActive,
+  arrived,
+  destinationName,
 }) {
   const { t } = useLanguage();
   if (!route) return null;
@@ -30,6 +33,17 @@ export default function RoutePanel({
             </button>
           )}
         </div>
+        {arrived ? (
+          <div className="up-inset-panel-accent rounded p-3 mb-3 text-center fw-bold">
+            {t.arrivedBanner(destinationName)}
+          </div>
+        ) : (
+          liveTrackingActive && (
+            <div className="d-flex align-items-center gap-2 mb-3 small up-text-muted">
+              <span className="up-live-dot" /> {t.liveTrackingHint}
+            </div>
+          )
+        )}
         <div className="mb-3">
           <div className="d-flex align-items-center gap-2 mb-2 p-2 up-inset-panel rounded">
             <span>⏱️</span>
